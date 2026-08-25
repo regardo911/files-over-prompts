@@ -1,0 +1,25 @@
+{
+  "_synthetic": "Invented config for chapter 10 BUILD STEP B. Not anyone's real flags. One pair below is already broken on purpose so the dependency warning has something to fire on the moment the editor loads.",
+  "flags": {
+    "checkout.new_summary": { "enabled": true, "area": "checkout", "requires": [] },
+    "checkout.express_lane": { "enabled": true, "area": "checkout", "requires": ["checkout.new_summary"] },
+    "checkout.one_click": { "enabled": true, "area": "checkout", "requires": ["checkout.express_lane", "payments.tokenized_cards"] },
+    "checkout.gift_note": { "enabled": false, "area": "checkout", "requires": [] },
+    "payments.tokenized_cards": { "enabled": false, "area": "payments", "requires": [] },
+    "payments.apple_pay": { "enabled": true, "area": "payments", "requires": ["payments.tokenized_cards"] },
+    "payments.retry_on_soft_decline": { "enabled": true, "area": "payments", "requires": [] },
+    "payments.split_tender": { "enabled": false, "area": "payments", "requires": ["payments.tokenized_cards"] },
+    "search.vector_index": { "enabled": true, "area": "search", "requires": [] },
+    "search.rerank": { "enabled": true, "area": "search", "requires": ["search.vector_index"] },
+    "search.typo_tolerance": { "enabled": false, "area": "search", "requires": ["search.vector_index"] },
+    "search.synonyms_admin_ui": { "enabled": false, "area": "search", "requires": ["search.typo_tolerance"] },
+    "auth.session_cookie_secure": { "enabled": true, "area": "auth", "requires": [] },
+    "auth.passkeys": { "enabled": false, "area": "auth", "requires": ["auth.session_cookie_secure"] },
+    "auth.sso_scim": { "enabled": false, "area": "auth", "requires": ["auth.passkeys"] },
+    "notify.digest_email": { "enabled": true, "area": "notifications", "requires": [] },
+    "notify.push": { "enabled": false, "area": "notifications", "requires": [] },
+    "notify.quiet_hours": { "enabled": true, "area": "notifications", "requires": ["notify.push"] },
+    "admin.audit_log": { "enabled": true, "area": "admin", "requires": [] },
+    "admin.impersonate": { "enabled": false, "area": "admin", "requires": ["admin.audit_log"] }
+  }
+}

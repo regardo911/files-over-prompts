@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "qmd": {
+      "command": "<path-from-qmd-readme>",
+      "args": ["<flags-from-qmd-readme>"]
+    }
+  }
+}

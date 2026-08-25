@@ -1,0 +1,103 @@
+SYNTHETIC. Nothing here is a real repository or a real commit. This is the diff that
+goes with the chapter 3 fixture pr-12345-streaming-fix.md, so you can run the module
+map and the PR review against one story and compare what each one surfaces.
+
+Read it before you run the prompt. Chapter 8 calls phantom annotations the
+catastrophic failure, and the only way to catch one is to click through to the line
+the agent claims to be pointing at.
+
+Subject: [PATCH] fix backpressure stall in the streaming pipeline
+
+diff --git a/src/pipeline.ts b/src/pipeline.ts
+index 65aa614..2d1d8d4 100644
+--- a/src/pipeline.ts
++++ b/src/pipeline.ts
+@@ -1,16 +1,24 @@
++import { once } from "node:events";
+ import { decode, filter, reframe } from "./transforms";
+ import type { Source } from "./source";
+ import type { Sink } from "./sink";
+ 
+ /**
+  * Pull chunks off the source, run the three transforms, hand them to the sink.
++ *
++ * write() returns false once the sink is over its high-water mark. Ignoring that
++ * return value is what stalled every response larger than 64 KB.
+  */
+ export async function runPipeline(source: Source, sink: Sink): Promise<void> {
+   for await (const chunk of source) {
+     const decoded = decode(chunk);
+     const kept = filter(decoded);
+     if (kept === null) continue;
+-    sink.write(reframe(kept));
++    if (!sink.write(reframe(kept))) {
++      source.pause();
++      await once(sink, "drain");
++      source.resume();
++    }
+   }
+   sink.end();
+ }
+diff --git a/src/source.ts b/src/source.ts
+index d1f1ab4..c66fc91 100644
+--- a/src/source.ts
++++ b/src/source.ts
+@@ -1,6 +1,8 @@
+ import { request } from "./transport";
+ 
+ export interface Source extends AsyncIterable<Buffer> {
++  pause(): void;
++  resume(): void;
+   close(): void;
+ }
+ 
+@@ -8,6 +10,8 @@ export function openStream(url: string): Source {
+   const req = request(url);
+   return {
+     [Symbol.asyncIterator]: () => req[Symbol.asyncIterator](),
++    pause: () => req.pause(),
++    resume: () => req.resume(),
+     close: () => req.destroy(),
+   };
+ }
+diff --git a/test/pipeline.test.ts b/test/pipeline.test.ts
+new file mode 100644
+index 0000000..b88b5f4
+--- /dev/null
++++ b/test/pipeline.test.ts
+@@ -0,0 +1,22 @@
++import { test, expect } from "vitest";
++import { runPipeline } from "../src/pipeline";
++import { fakeSource, countingSink } from "./helpers";
++
++test("pauses the source when the sink is full and resumes on drain", async () => {
++  const source = fakeSource({ chunks: 200, size: 1024 });
++  const sink = countingSink({ highWaterMark: 64 * 1024 });
++
++  await runPipeline(source, sink);
++
++  expect(sink.written).toBe(200 * 1024);
++  expect(source.pauses).toBeGreaterThan(0);
++});
++
++test("survives a transform that emits nothing for a chunk", async () => {
++  const source = fakeSource({ chunks: 10, size: 1024, dropEvery: 2 });
++  const sink = countingSink({ highWaterMark: 1024 });
++
++  await runPipeline(source, sink);
++
++  expect(sink.written).toBe(5 * 1024);
++});
+diff --git a/test/sink.test.ts b/test/sink.test.ts
+index ec747be..22ce0c2 100644
+--- a/test/sink.test.ts
++++ b/test/sink.test.ts
+@@ -2,7 +2,7 @@ import { test, expect } from "vitest";
+ import { createSink } from "../src/sink";
+ 
+ test("flushes everything it is given", async () => {
+-  const sink = createSink();
++  const sink = createSink({ highWaterMark: 64 * 1024 });
+ 
+   sink.write(Buffer.alloc(128 * 1024));
+   sink.end();
